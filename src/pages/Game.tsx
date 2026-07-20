@@ -1,148 +1,228 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-// Mantenemos una estructura industrial usando direcciones en vez de colores por ahora
-const BUTTONS = ['ARRIBA', 'ABAJO', 'IZQUIERDA', 'DERECHA'];
+const ARROWS = ['↑', '↓', '←', '→'];
+const BUTTONS = ['ARRIBA', 'ABAJO', 'IZQ', 'DER'];
 
-// Definimos los estados posibles de nuestro motor de juego
-type GameState = 'IDLE' | 'SHOWING' | 'WAITING' | 'GAMEOVER';
+// Añadimos el nuevo estado EVALUATING
+type GameState = 'IDLE' | 'SHOWING' | 'WAITING' | 'EVALUATING' | 'GAMEOVER';
 
 export default function Game() {
   const navigate = useNavigate();
   
-  // -- ESTADOS DEL JUEGO --
-  const [sequence, setSequence] = useState<number[]>([]); // La secuencia de la máquina
-  const [userStep, setUserStep] = useState<number>(0); // En qué paso de la secuencia va el jugador
-  const [score, setScore] = useState<number>(0); // Puntos acumulados
+  // -- NUEVOS ESTADOS DEL SISTEMA --
+  const [level, setLevel] = useState<number>(1);
+  const [score, setScore] = useState<number>(0);
+  const [lives, setLives] = useState<number>(3); // 3. Sistema de Vidas
+  const [timeLeft, setTimeLeft] = useState<number>(5); // 2. Presión de tiempo
+  
+  const [machineSequence, setMachineSequence] = useState<number[]>([]);
+  const [playerSequence, setPlayerSequence] = useState<number[]>([]);
+  
   const [gameState, setGameState] = useState<GameState>('IDLE'); 
-  const [activeButton, setActiveButton] = useState<number | null>(null); // Qué botón está brillando
-  const [message, setMessage] = useState('Presiona Iniciar para comenzar');
+  const [activeButton, setActiveButton] = useState<number | null>(null);
+  const [message, setMessage] = useState('SISTEMA EN ESPERA');
 
-  // 1. Protección de ruta: Si no hay token, lo sacamos de aquí
+  // Protección de ruta
   useEffect(() => {
-    if (!localStorage.getItem('token')) {
-      navigate('/login');
-    }
+    if (!localStorage.getItem('token')) navigate('/login');
   }, [navigate]);
 
-  // 2. Función para inicializar o reiniciar todo
-  const startGame = () => {
-    setSequence([Math.floor(Math.random() * 4)]); // Genera el primer movimiento (0 a 3)
-    setUserStep(0);
-    setScore(0);
+  // Generador de Rondas (4. Dificultad Dinámica)
+  const generateRound = useCallback((currentLevel: number) => {
+    // La secuencia crece 1 paso cada 2 niveles. Base: 3 flechas.
+    const sequenceLength = 3 + Math.floor(currentLevel / 2);
+    const newSeq = Array.from({ length: sequenceLength }, () => Math.floor(Math.random() * 4));
+    
+    setMachineSequence(newSeq);
+    setPlayerSequence([]);
     setGameState('SHOWING');
+  }, []);
+
+  const startGame = () => {
+    setLevel(1);
+    setScore(0);
+    setLives(3);
+    generateRound(1);
   };
 
-  // 3. El Motor de la Secuencia: Se ejecuta cada vez que gameState cambia a 'SHOWING'
+  // FASE 1: MOSTRAR SECUENCIA
   useEffect(() => {
     if (gameState === 'SHOWING') {
-      setMessage('Observa la secuencia...');
-      let step = 0;
+      setMessage('MEMORIZA LA SECUENCIA...');
       
-      // Creamos un intervalo para encender y apagar los botones secuencialmente
-      const interval = setInterval(() => {
-        if (step < sequence.length) {
-          setActiveButton(sequence[step]); // Enciende el botón
-          
-          // Lo apaga un instante después para crear el efecto de parpadeo
-          setTimeout(() => setActiveButton(null), 400); 
-          step++;
-        } else {
-          // Terminó de mostrar la secuencia, le toca al jugador
-          clearInterval(interval);
-          setGameState('WAITING');
-          setMessage('¡Tu turno! Repite la secuencia.');
-        }
-      }, 800); // 800ms entre cada encendido de botón
+      // El tiempo en pantalla se reduce a medida que subes de nivel
+      const displayTime = Math.max(2500 - (level * 150), 600);
 
-      // Limpieza del intervalo si el componente se desmonta (buena práctica en React)
-      return () => clearInterval(interval); 
+      const timer = setTimeout(() => {
+        setGameState('WAITING');
+        setMessage('INGRESANDO DATOS...');
+        setTimeLeft(5); // 5 segundos para responder
+      }, displayTime);
+
+      return () => clearTimeout(timer);
     }
-  }, [gameState, sequence]);
+  }, [gameState, level]);
 
-  // 4. Lógica de evaluación cuando el jugador presiona un botón
-  const handleButtonClick = (index: number) => {
-    if (gameState !== 'WAITING') return; // Si la máquina está hablando, el jugador no puede presionar
-
-    // ¿Presionó el botón correcto?
-    if (index === sequence[userStep]) {
-      // Acierto
-      if (userStep + 1 === sequence.length) {
-        // Terminó la secuencia correctamente. Sube el puntaje y agrega un paso más.
-        setScore(score + 1);
-        setUserStep(0);
-        setSequence([...sequence, Math.floor(Math.random() * 4)]);
-        setGameState('SHOWING');
-      } else {
-        // Aún faltan pasos en la secuencia actual, avanza al siguiente
-        setUserStep(userStep + 1);
+  // FASE 2: TEMPORIZADOR DE RESPUESTA
+  useEffect(() => {
+    if (gameState === 'WAITING') {
+      if (timeLeft <= 0) {
+        setGameState('EVALUATING'); // Se acabó el tiempo
+        return;
       }
-    } else {
-      // Fallo - ¡Game Over!
-      setGameState('GAMEOVER');
-      setMessage(`¡Error! Fin del juego. Puntaje final: ${score}`);
-      saveScore(score); // Enviamos el puntaje al backend
+      
+      const interval = setInterval(() => {
+        setTimeLeft(t => t - 1);
+      }, 1000);
+      
+      return () => clearInterval(interval);
     }
-  };
+  }, [gameState, timeLeft]);
 
-  // 5. Conexión con nuestro Backend
-  const saveScore = async (finalScore: number) => {
-    try {
-      const token = localStorage.getItem('token');
-      await fetch('http://localhost:3000/scores', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}` // Aquí usamos nuestro "gafete"
-        },
-        body: JSON.stringify({ points: finalScore })
-      });
-    } catch (error) {
-      console.error('Error al guardar puntaje', error);
+  // FASE 3: EVALUACIÓN DIFERIDA
+  useEffect(() => {
+    if (gameState === 'EVALUATING') {
+      // Comparamos el array completo
+      const isCorrect = 
+        playerSequence.length === machineSequence.length &&
+        playerSequence.every((val, index) => val === machineSequence[index]);
+
+      if (isCorrect) {
+        setMessage('¡SECUENCIA ACEPTADA!');
+        setScore(prev => prev + (level * 10)); // Más puntos en niveles altos
+        
+        setTimeout(() => {
+          setLevel(prev => {
+            const nextLevel = prev + 1;
+            generateRound(nextLevel);
+            return nextLevel;
+          });
+        }, 1500);
+
+      } else {
+        setMessage('¡ERROR DE SECUENCIA! DAÑO RECIBIDO.');
+        setLives(prev => {
+          const newLives = prev - 1;
+          if (newLives <= 0) {
+            setGameState('GAMEOVER');
+          } else {
+            setTimeout(() => generateRound(level), 1500); // Repite el nivel si hay vidas
+          }
+          return newLives;
+        });
+      }
     }
-  };
+  }, [gameState, playerSequence, machineSequence, level, generateRound]);
+
+  // FASE 4: GAME OVER Y GUARDADO
+  useEffect(() => {
+    if (gameState === 'GAMEOVER') {
+      setMessage(`SISTEMA CRÍTICO. Puntaje final: ${score}`);
+      
+      const token = localStorage.getItem('token');
+      if (token) {
+        fetch('http://localhost:3000/scores', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({ points: score })
+        }).catch(err => console.error(err));
+      }
+    }
+  }, [gameState, score]);
+
+  // Captura de botones
+  const handleInput = useCallback((index: number) => {
+    if (gameState !== 'WAITING') return;
+
+    setActiveButton(index);
+    setTimeout(() => setActiveButton(null), 150);
+
+    setPlayerSequence(prev => {
+      const newSeq = [...prev, index];
+      // Si el jugador ya completó la cantidad de flechas, forzamos la evaluación
+      if (newSeq.length === machineSequence.length) {
+        setGameState('EVALUATING');
+      }
+      return newSeq;
+    });
+  }, [gameState, machineSequence.length]);
+
+  // Captura de teclado
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+        e.preventDefault();
+      }
+      if (gameState !== 'WAITING') return;
+
+      const keyMap: Record<string, number> = { ArrowUp: 0, ArrowDown: 1, ArrowLeft: 2, ArrowRight: 3 };
+      if (keyMap[e.key] !== undefined) handleInput(keyMap[e.key]);
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [gameState, handleInput]);
 
   return (
-    <div style={{ padding: '20px', fontFamily: 'monospace', maxWidth: '600px' }}>
-      {/* Cabecera */}
+    <div style={{ padding: '20px', fontFamily: 'monospace', maxWidth: '600px', margin: '0 auto' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '20px', borderBottom: '2px solid black', paddingBottom: '10px' }}>
-        <h2>Clefairy Says - Terminal de Juego</h2>
-        <button onClick={() => navigate('/dashboard')} style={{ padding: '5px', cursor: 'pointer' }}>
-          Volver al Dashboard
-        </button>
+        <h2>Clefairy Says - Stadium Engine</h2>
+        <button onClick={() => navigate('/dashboard')} style={{ padding: '5px', cursor: 'pointer' }}>SALIR</button>
       </div>
       
-      {/* Pantalla de Estado */}
-      <div style={{ border: '1px solid black', padding: '15px', marginBottom: '20px', minHeight: '120px' }}>
-        <h3>Estado: {gameState}</h3>
-        <h3>Nivel/Puntaje: {score}</h3>
-        <p>{message}</p>
+      {/* PANTALLA DE ESTADO INDUSTRIAL */}
+      <div style={{ border: '2px solid black', padding: '15px', marginBottom: '20px', backgroundColor: '#f4f4f4' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #ccc', paddingBottom: '10px', marginBottom: '10px' }}>
+          <span><strong>NIVEL:</strong> {level < 10 ? `0${level}` : level}</span>
+          <span><strong>PUNTAJE:</strong> {score}</span>
+          <span><strong>TIEMPO:</strong> 00:0{timeLeft}</span>
+        </div>
+        
+        <div style={{ marginBottom: '15px' }}>
+          <strong>INTEGRIDAD:</strong> {'█'.repeat(lives)}{'_'.repeat(3 - lives)}
+        </div>
+        
+        <p style={{ margin: '0 0 10px 0', fontWeight: 'bold' }}>{message}</p>
+        
+        {/* PANTALLA DE SECUENCIA */}
+        <div style={{ 
+          height: '60px', backgroundColor: 'black', color: 'white', 
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          fontSize: '32px', letterSpacing: '15px'
+        }}>
+          {gameState === 'SHOWING' || gameState === 'EVALUATING' 
+            ? machineSequence.map(idx => ARROWS[idx]).join('') 
+            : gameState === 'WAITING' 
+              ? machineSequence.map((_, i) => playerSequence[i] !== undefined ? ARROWS[playerSequence[i]] : '_').join('')
+              : '---'}
+        </div>
       </div>
 
-      {/* Controles del Juego */}
+      {/* CONTROLES */}
       {gameState === 'IDLE' || gameState === 'GAMEOVER' ? (
-        <button onClick={startGame} style={{ padding: '10px 20px', fontSize: '16px', cursor: 'pointer', fontWeight: 'bold' }}>
-          {gameState === 'IDLE' ? 'INICIAR SECUENCIA' : 'REINICIAR SISTEMA'}
+        <button onClick={startGame} style={{ width: '100%', padding: '15px', fontSize: '16px', cursor: 'pointer', fontWeight: 'bold', backgroundColor: 'black', color: 'white' }}>
+          {gameState === 'IDLE' ? 'INICIAR TRANSMISIÓN' : 'REINICIAR SISTEMA'}
         </button>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', width: '300px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
           {BUTTONS.map((btn, index) => (
             <button
               key={index}
-              onClick={() => handleButtonClick(index)}
+              onClick={() => handleInput(index)}
               style={{
-                padding: '40px 10px',
-                fontSize: '14px',
-                fontWeight: 'bold',
-                // Lógica visual: Si activeButton es este índice, invertimos los colores para que "brille"
+                padding: '30px 10px', fontSize: '16px', fontWeight: 'bold',
                 backgroundColor: activeButton === index ? 'black' : 'white',
                 color: activeButton === index ? 'white' : 'black',
                 border: '2px solid black',
                 cursor: gameState === 'WAITING' ? 'pointer' : 'not-allowed',
-                transition: 'background-color 0.1s, color 0.1s'
+                transition: 'all 0.1s'
               }}
             >
-              {btn}
+              {btn} {ARROWS[index]}
             </button>
           ))}
         </div>

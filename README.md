@@ -1,75 +1,56 @@
-# React + TypeScript + Vite
+Clefairy Says - Frontend Client 🎮
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+[English](#english) | [Español](#español)
 
-Currently, two official plugins are available:
+---
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## English
 
-## React Compiler
+### Description
+A Single Page Application (SPA) that acts as the client for the "Clefairy Says" memory game. The application features a secure dashboard for authenticated operators and the core game engine. The UI follows a strict minimalist and industrial aesthetic, prioritizing raw functionality and logic over decorative elements.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+### Tech Stack
+* **Library:** React 18
+* **Build Tool:** Vite
+* **Language:** TypeScript
+* **Routing:** React Router v6
+* **Linting:** ESLint
 
-## Expanding the ESLint configuration
+### Architecture & Design Patterns
+* **Component-Based Architecture:** UI broken down into modular pages (`Login`, `Dashboard`, `Game`).
+* **State Machine Pattern:** The core game engine utilizes React state to transition strictly between defined operational phases (`IDLE`, `SHOWING`, `WAITING`, `GAMEOVER`).
+* **Controlled Components:** Form inputs in the authentication layer are tightly coupled to the component's state, ensuring a single source of truth.
+* **Client-Side Routing:** Seamless view transitions without full page reloads, implementing protected routes that verify JWT presence before granting access.
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+### Setup Instructions
+1. Ensure the backend API is running on port 3000.
+2. Install dependencies: `npm install`
+3. Start the development server: `npm run dev`
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+---
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+## Español
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+### Descripción
+Una Single Page Application (SPA) que actúa como cliente para el juego de memoria "Clefairy Says". La aplicación cuenta con un dashboard seguro para operadores autenticados y el motor central del juego. La interfaz gráfica sigue una estricta estética minimalista e industrial, priorizando la funcionalidad cruda y la lógica sobre los elementos decorativos.
 
-```
+### Tecnologías
+* **Librería:** React 18
+* **Herramienta de Build:** Vite
+* **Lenguaje:** TypeScript
+* **Enrutamiento:** React Router v6
+* **Linting:** ESLint
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+### Arquitectura y Patrones de Diseño
+* **Arquitectura Basada en Componentes:** Interfaz dividida en páginas modulares (`Login`, `Dashboard`, `Game`).
+* **Patrón de Máquina de Estados:** El motor central del juego utiliza el estado de React para transicionar estrictamente entre fases operativas definidas (`IDLE`, `SHOWING`, `WAITING`, `GAMEOVER`).
+* **Componentes Controlados:** Los inputs del formulario en la capa de autenticación están acoplados al estado del componente, asegurando una única fuente de verdad.
+* **Enrutamiento del Lado del Cliente:** Transiciones de vista fluidas sin recargar la página, implementando rutas protegidas que verifican la presencia del JWT antes de otorgar acceso.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+### Instrucciones de Instalación
+1. Asegúrese de que la API backend se esté ejecutando en el puerto 3000.
+2. Instalar dependencias: `npm install`
+3. Iniciar el servidor de desarrollo: `npm run dev`
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
-```
+---
+*Developed by Jane Systems*
